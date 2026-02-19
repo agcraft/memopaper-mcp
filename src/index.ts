@@ -41,9 +41,9 @@ server.tool(
   }
 )
 
-// ── memo_last ──
+// ── memo_latest ──
 server.tool(
-  "memo_last",
+  "memo_latest",
   "Get the most recent memo",
   {
     group: z.string().optional().describe("Group filter"),
@@ -59,9 +59,9 @@ server.tool(
   }
 )
 
-// ── memo_first ──
+// ── memo_oldest ──
 server.tool(
-  "memo_first",
+  "memo_oldest",
   "Get the oldest memo",
   {
     group: z.string().optional().describe("Group filter"),
