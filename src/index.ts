@@ -59,6 +59,24 @@ server.tool(
   }
 )
 
+// ── memo_first ──
+server.tool(
+  "memo_first",
+  "가장 오래된 메모를 조회한다",
+  {
+    group: z.string().optional().describe("그룹 필터"),
+    visibility: z.enum(["private", "public"]).optional().describe("공개 여부 필터"),
+  },
+  async ({ group, visibility }) => {
+    try {
+      const result = await client.list({ group, visibility, limit: 1, order: "asc" })
+      if (!result.data[0]) return { content: [{ type: "text" as const, text: "메모가 없습니다" }] }
+      const m = result.data[0]
+      return { content: [{ type: "text" as const, text: `[@${m.group}] ${m.text}\n(${m.id})` }] }
+    } catch (e) { return errResult(e) }
+  }
+)
+
 // ── memo_list ──
 server.tool(
   "memo_list",

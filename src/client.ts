@@ -40,13 +40,19 @@ export class MemoApiClient {
     })
   }
 
-  async list(params: { group?: string; visibility?: string; limit?: number; offset?: number } = {}): Promise<{ data: Memo[]; total: number }> {
+  async list(params: { group?: string; visibility?: string; limit?: number; offset?: number; order?: "asc" | "desc" } = {}): Promise<{ data: Memo[]; total: number }> {
     const qs = new URLSearchParams()
     if (params.group) qs.set("group", params.group)
     if (params.visibility) qs.set("visibility", params.visibility)
     if (params.limit !== undefined) qs.set("limit", String(params.limit))
     if (params.offset !== undefined) qs.set("offset", String(params.offset))
+    if (params.order) qs.set("order", params.order)
     return this.request(`/memos?${qs}`)
+  }
+
+  async first(group?: string): Promise<Memo | null> {
+    const result = await this.list({ group, limit: 1, order: "asc" })
+    return result.data[0] ?? null
   }
 
   async get(uuid: string): Promise<Memo> {
