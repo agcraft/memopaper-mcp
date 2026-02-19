@@ -163,6 +163,21 @@ server.tool(
   }
 )
 
+// ── memo_stats ──
+server.tool(
+  "memo_stats",
+  "Get memo count — total and per group",
+  {},
+  async () => {
+    try {
+      const stats = await client.stats()
+      const lines = stats.groups.map((g) => `  @${g.group}: ${g.count}`)
+      const text = [`Total: ${stats.total}`, ...lines].join("\n")
+      return { content: [{ type: "text" as const, text }] }
+    } catch (e) { return errResult(e) }
+  }
+)
+
 // ── memo_edit ──
 server.tool(
   "memo_edit",

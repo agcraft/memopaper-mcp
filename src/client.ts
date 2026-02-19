@@ -74,4 +74,8 @@ export class MemoApiClient {
       body: JSON.stringify({ text }),
     })
   }
+
+  async stats(): Promise<{ total: number; groups: { group: string; count: number }[] }> {
+    return this.request("/memos/stats")
+  }
 }
