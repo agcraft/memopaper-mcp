@@ -19,7 +19,7 @@ describe("MemoApiClient", () => {
   beforeEach(() => vi.clearAllMocks())
 
   it("create — POST /api/memos + Bearer 헤더", async () => {
-    mockResponse({ id: "uuid1", text: "hi", group: "inbox", visibility: "private", created_at: "2026-01-01" })
+    mockResponse({ id: "11111111-1111-1111-1111-111111111111", text: "hi", group: "inbox", visibility: "private", created_at: "2026-01-01" })
     const memo = await client.create({ text: "hi" })
     expect(memo.text).toBe("hi")
     expect(mockFetch).toHaveBeenCalledWith(
@@ -51,7 +51,7 @@ describe("MemoApiClient", () => {
   })
 
   it("pop — DELETE /api/memos/pop?group=deploy", async () => {
-    mockResponse({ id: "uuid1", text: "popped", group: "deploy", visibility: "private", created_at: "2026-01-01" })
+    mockResponse({ id: "22222222-2222-2222-2222-222222222222", text: "popped", group: "deploy", visibility: "private", created_at: "2026-01-01" })
     const memo = await client.pop("deploy")
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining("/api/memos/pop?group=deploy"),
@@ -61,10 +61,11 @@ describe("MemoApiClient", () => {
   })
 
   it("edit — PUT /api/memos/:uuid", async () => {
-    mockResponse({ id: "uuid1", text: "updated", group: "inbox", visibility: "private", created_at: "2026-01-01" })
-    const memo = await client.edit("uuid1", "updated")
+    const uuid = "33333333-3333-3333-3333-333333333333"
+    mockResponse({ id: uuid, text: "updated", group: "inbox", visibility: "private", created_at: "2026-01-01" })
+    const memo = await client.edit(uuid, "updated")
     expect(mockFetch).toHaveBeenCalledWith(
-      "http://localhost:3000/api/memos/uuid1",
+      `http://localhost:3000/api/memos/${uuid}`,
       expect.objectContaining({ method: "PUT" })
     )
     expect(memo.text).toBe("updated")
