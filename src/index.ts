@@ -19,8 +19,23 @@ const server = new McpServer({
   version: "1.0.0",
 })
 
+const groupSchema = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, "Group name must be lowercase alphanumeric with hyphens/underscores, max 64 chars")
+  .optional()
+
+const textSchema = z
+  .string()
+  .min(1, "Memo text must not be empty")
+  .refine((s) => Buffer.byteLength(s, "utf-8") <= 2048, "Memo text exceeds 2048 bytes")
+
+function memoText(m: { group: string; text: string; id: string }): string {
+  return `[@${m.group}] (${m.id})\n---BEGIN MEMO---\n${m.text}\n---END MEMO---`
+}
+
 function errResult(e: unknown) {
-  const message = e instanceof Error ? e.message : String(e)
+  const raw = e instanceof Error ? e.message : String(e)
+  const message = raw.length > 200 ? raw.slice(0, 200) + "…" : raw
   return { content: [{ type: "text" as const, text: message }], isError: true }
 }
 
@@ -29,8 +44,8 @@ server.tool(
   "memo_add",
   "Save a memo",
   {
-    text: z.string().describe("Memo content (max 2048 bytes)"),
-    group: z.string().optional().describe("Group name (default: inbox)"),
+    text: textSchema.describe("Memo content (max 2048 bytes)"),
+    group: groupSchema.describe("Group name (default: inbox)"),
     visibility: z.enum(["private", "public"]).optional().describe("Visibility (default: private)"),
   },
   async ({ text, group, visibility }) => {
@@ -46,15 +61,14 @@ server.tool(
   "memo_latest",
   "Get the most recent memo",
   {
-    group: z.string().optional().describe("Group filter"),
+    group: groupSchema.describe("Group filter"),
     visibility: z.enum(["private", "public"]).optional().describe("Visibility filter"),
   },
   async ({ group, visibility }) => {
     try {
       const result = await client.list({ group, visibility, limit: 1 })
       if (!result.data[0]) return { content: [{ type: "text" as const, text: "No memos" }] }
-      const m = result.data[0]
-      return { content: [{ type: "text" as const, text: `[${m.group}] ${m.text}\n(${m.id})` }] }
+      return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
     } catch (e) { return errResult(e) }
   }
 )
@@ -64,15 +78,14 @@ server.tool(
   "memo_oldest",
   "Get the oldest memo",
   {
-    group: z.string().optional().describe("Group filter"),
+    group: groupSchema.describe("Group filter"),
     visibility: z.enum(["private", "public"]).optional().describe("Visibility filter"),
   },
   async ({ group, visibility }) => {
     try {
       const result = await client.list({ group, visibility, limit: 1, order: "asc" })
       if (!result.data[0]) return { content: [{ type: "text" as const, text: "No memos" }] }
-      const m = result.data[0]
-      return { content: [{ type: "text" as const, text: `[@${m.group}] ${m.text}\n(${m.id})` }] }
+      return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
     } catch (e) { return errResult(e) }
   }
 )
@@ -82,7 +95,7 @@ server.tool(
   "memo_list",
   "List memos",
   {
-    group: z.string().optional().describe("Group filter"),
+    group: groupSchema.describe("Group filter"),
     visibility: z.enum(["private", "public"]).optional().describe("Visibility filter"),
     limit: z.number().int().min(1).max(100).optional().describe("Max count (default: 20)"),
   },
@@ -108,7 +121,7 @@ server.tool(
   async ({ uuid }) => {
     try {
       const m = await client.get(uuid)
-      return { content: [{ type: "text" as const, text: `[@${m.group}] ${m.text}\n(${m.id})` }] }
+      return { content: [{ type: "text" as const, text: memoText(m) }] }
     } catch (e) { return errResult(e) }
   }
 )
@@ -118,8 +131,8 @@ server.tool(
   "memo_get_nth",
   "Get the Nth most recent memo (1=latest). Group filter optional.",
   {
-    index: z.number().int().min(1).describe("1-based index (1=latest)"),
-    group: z.string().optional().describe("Group filter"),
+    index: z.number().int().min(1).max(10000).describe("1-based index (1=latest)"),
+    group: groupSchema.describe("Group filter"),
   },
   async ({ index, group }) => {
     try {
@@ -127,8 +140,7 @@ server.tool(
       if (!result.data[0]) {
         return { content: [{ type: "text" as const, text: `No memo at index ${index}` }] }
       }
-      const m = result.data[0]
-      return { content: [{ type: "text" as const, text: `[@${m.group}] ${m.text}\n(${m.id})` }] }
+      return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
     } catch (e) { return errResult(e) }
   }
 )
@@ -138,12 +150,12 @@ server.tool(
   "memo_pop",
   "Pop the latest memo (destructive)",
   {
-    group: z.string().optional().describe("Group filter"),
+    group: groupSchema.describe("Group filter"),
   },
   async ({ group }) => {
     try {
       const m = await client.pop(group)
-      return { content: [{ type: "text" as const, text: `[@${m.group}] ${m.text}\n(${m.id}) — deleted` }] }
+      return { content: [{ type: "text" as const, text: `${memoText(m)}\n— deleted` }] }
     } catch (e) { return errResult(e) }
   }
 )
@@ -184,12 +196,12 @@ server.tool(
   "Edit a memo's text",
   {
     uuid: z.string().uuid().describe("Memo UUID"),
-    text: z.string().describe("New memo content (max 2048 bytes)"),
+    text: textSchema.describe("New memo content (max 2048 bytes)"),
   },
   async ({ uuid, text }) => {
     try {
       const m = await client.edit(uuid, text)
-      return { content: [{ type: "text" as const, text: `updated [@${m.group}] ${m.text.slice(0, 80)} (${m.id.slice(0, 8)})` }] }
+      return { content: [{ type: "text" as const, text: `✓ updated [@${m.group}] ${m.id.slice(0, 8)}` }] }
     } catch (e) { return errResult(e) }
   }
 )
