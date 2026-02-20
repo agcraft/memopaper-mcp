@@ -69,14 +69,14 @@ Actions and required parameters:
         case "add": {
           if (!text) return errResult(new Error("text is required for add"))
           const memo = await client.create({ text, group, visibility })
-          return { content: [{ type: "text" as const, text: `✓ saved [@${memo.group}] ${memo.id.slice(0, 8)}` }] }
+          return { content: [{ type: "text" as const, text: `✓ saved [@${memo.group}] ${memo.id}` }] }
         }
 
         case "list": {
           const result = await client.list({ group, visibility, limit })
           if (result.data.length === 0) return { content: [{ type: "text" as const, text: "No memos" }] }
           const lines = result.data.map((m, i) =>
-            `${i + 1}. [@${m.group}] ${m.text.slice(0, 80)}${m.text.length > 80 ? "…" : ""} (${m.id.slice(0, 8)})`
+            `${i + 1}. [@${m.group}] (${m.id}) ${m.text.slice(0, 80)}${m.text.length > 80 ? "…" : ""}`
           )
           return { content: [{ type: "text" as const, text: `${lines.join("\n")}\n\nTotal: ${result.total}` }] }
         }
@@ -114,14 +114,14 @@ Actions and required parameters:
         case "delete": {
           if (!uuid) return errResult(new Error("uuid is required for delete"))
           await client.delete(uuid)
-          return { content: [{ type: "text" as const, text: `deleted (${uuid.slice(0, 8)})` }] }
+          return { content: [{ type: "text" as const, text: `deleted (${uuid})` }] }
         }
 
         case "edit": {
           if (!uuid) return errResult(new Error("uuid is required for edit"))
           if (!text) return errResult(new Error("text is required for edit"))
           const m = await client.edit(uuid, text)
-          return { content: [{ type: "text" as const, text: `✓ updated [@${m.group}] ${m.id.slice(0, 8)}` }] }
+          return { content: [{ type: "text" as const, text: `✓ updated [@${m.group}] ${m.id}` }] }
         }
 
         case "stats": {
