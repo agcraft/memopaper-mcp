@@ -39,169 +39,97 @@ function errResult(e: unknown) {
   return { content: [{ type: "text" as const, text: message }], isError: true }
 }
 
-// ── memo_add ──
 server.tool(
-  "memo_add",
-  "Save a memo",
-  {
-    text: textSchema.describe("Memo content (max 2048 bytes)"),
-    group: groupSchema.describe("Group name (default: inbox)"),
-    visibility: z.enum(["private", "public"]).optional().describe("Visibility (default: private)"),
-  },
-  async ({ text, group, visibility }) => {
-    try {
-      const memo = await client.create({ text, group, visibility })
-      return { content: [{ type: "text" as const, text: `✓ saved [@${memo.group}] ${memo.id.slice(0, 8)}` }] }
-    } catch (e) { return errResult(e) }
-  }
-)
+  "memo",
+  `Save a memo or manage existing ones.
 
-// ── memo_latest ──
-server.tool(
-  "memo_latest",
-  "Get the most recent memo",
+Actions and required parameters:
+  add     : text(req), group, visibility
+  list    : group, visibility, limit
+  get     : uuid(req)
+  get_nth : index(req, 1=latest), group
+  latest  : group, visibility
+  oldest  : group, visibility
+  pop     : group  — read + delete latest (destructive)
+  delete  : uuid(req)  (destructive)
+  edit    : uuid(req), text(req)
+  stats   : (no params) — total and per-group count`,
   {
-    group: groupSchema.describe("Group filter"),
-    visibility: z.enum(["private", "public"]).optional().describe("Visibility filter"),
+    action: z.enum(["add", "list", "get", "get_nth", "latest", "oldest", "pop", "delete", "edit", "stats"]),
+    text: textSchema.optional().describe("Memo content (max 2048 bytes). Required for: add, edit"),
+    uuid: z.string().uuid().optional().describe("Memo UUID. Required for: get, delete, edit"),
+    index: z.number().int().min(1).max(10000).optional().describe("1-based index (1=latest). Required for: get_nth"),
+    group: groupSchema.describe("Group name filter/target (default: inbox)"),
+    visibility: z.enum(["private", "public"]).optional().describe("Visibility. Used in: add, list, latest, oldest"),
+    limit: z.number().int().min(1).max(100).optional().describe("Max results (default: 20). Used in: list"),
   },
-  async ({ group, visibility }) => {
+  async ({ action, text, uuid, index, group, visibility, limit }) => {
     try {
-      const result = await client.list({ group, visibility, limit: 1 })
-      if (!result.data[0]) return { content: [{ type: "text" as const, text: "No memos" }] }
-      return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
-    } catch (e) { return errResult(e) }
-  }
-)
+      switch (action) {
+        case "add": {
+          if (!text) return errResult(new Error("text is required for add"))
+          const memo = await client.create({ text, group, visibility })
+          return { content: [{ type: "text" as const, text: `✓ saved [@${memo.group}] ${memo.id.slice(0, 8)}` }] }
+        }
 
-// ── memo_oldest ──
-server.tool(
-  "memo_oldest",
-  "Get the oldest memo",
-  {
-    group: groupSchema.describe("Group filter"),
-    visibility: z.enum(["private", "public"]).optional().describe("Visibility filter"),
-  },
-  async ({ group, visibility }) => {
-    try {
-      const result = await client.list({ group, visibility, limit: 1, order: "asc" })
-      if (!result.data[0]) return { content: [{ type: "text" as const, text: "No memos" }] }
-      return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
-    } catch (e) { return errResult(e) }
-  }
-)
+        case "list": {
+          const result = await client.list({ group, visibility, limit })
+          if (result.data.length === 0) return { content: [{ type: "text" as const, text: "No memos" }] }
+          const lines = result.data.map((m, i) =>
+            `${i + 1}. [@${m.group}] ${m.text.slice(0, 80)}${m.text.length > 80 ? "…" : ""} (${m.id.slice(0, 8)})`
+          )
+          return { content: [{ type: "text" as const, text: `${lines.join("\n")}\n\nTotal: ${result.total}` }] }
+        }
 
-// ── memo_list ──
-server.tool(
-  "memo_list",
-  "List memos",
-  {
-    group: groupSchema.describe("Group filter"),
-    visibility: z.enum(["private", "public"]).optional().describe("Visibility filter"),
-    limit: z.number().int().min(1).max(100).optional().describe("Max count (default: 20)"),
-  },
-  async ({ group, visibility, limit }) => {
-    try {
-      const result = await client.list({ group, visibility, limit })
-      if (result.data.length === 0) return { content: [{ type: "text" as const, text: "No memos" }] }
-      const lines = result.data.map((m, i) =>
-        `${i + 1}. [@${m.group}] ${m.text.slice(0, 80)}${m.text.length > 80 ? "…" : ""} (${m.id.slice(0, 8)})`
-      )
-      return { content: [{ type: "text" as const, text: `${lines.join("\n")}\n\nTotal: ${result.total}` }] }
-    } catch (e) { return errResult(e) }
-  }
-)
+        case "get": {
+          if (!uuid) return errResult(new Error("uuid is required for get"))
+          const m = await client.get(uuid)
+          return { content: [{ type: "text" as const, text: memoText(m) }] }
+        }
 
-// ── memo_get ──
-server.tool(
-  "memo_get",
-  "Get a memo by UUID",
-  {
-    uuid: z.string().uuid().describe("Memo UUID"),
-  },
-  async ({ uuid }) => {
-    try {
-      const m = await client.get(uuid)
-      return { content: [{ type: "text" as const, text: memoText(m) }] }
-    } catch (e) { return errResult(e) }
-  }
-)
+        case "get_nth": {
+          if (!index) return errResult(new Error("index is required for get_nth"))
+          const result = await client.list({ group, limit: 1, offset: index - 1 })
+          if (!result.data[0]) return { content: [{ type: "text" as const, text: `No memo at index ${index}` }] }
+          return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
+        }
 
-// ── memo_get_nth ──
-server.tool(
-  "memo_get_nth",
-  "Get the Nth most recent memo (1=latest). Group filter optional.",
-  {
-    index: z.number().int().min(1).max(10000).describe("1-based index (1=latest)"),
-    group: groupSchema.describe("Group filter"),
-  },
-  async ({ index, group }) => {
-    try {
-      const result = await client.list({ group, limit: 1, offset: index - 1 })
-      if (!result.data[0]) {
-        return { content: [{ type: "text" as const, text: `No memo at index ${index}` }] }
+        case "latest": {
+          const result = await client.list({ group, visibility, limit: 1 })
+          if (!result.data[0]) return { content: [{ type: "text" as const, text: "No memos" }] }
+          return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
+        }
+
+        case "oldest": {
+          const result = await client.list({ group, visibility, limit: 1, order: "asc" })
+          if (!result.data[0]) return { content: [{ type: "text" as const, text: "No memos" }] }
+          return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
+        }
+
+        case "pop": {
+          const m = await client.pop(group)
+          return { content: [{ type: "text" as const, text: `${memoText(m)}\n— deleted` }] }
+        }
+
+        case "delete": {
+          if (!uuid) return errResult(new Error("uuid is required for delete"))
+          await client.delete(uuid)
+          return { content: [{ type: "text" as const, text: `deleted (${uuid.slice(0, 8)})` }] }
+        }
+
+        case "edit": {
+          if (!uuid) return errResult(new Error("uuid is required for edit"))
+          if (!text) return errResult(new Error("text is required for edit"))
+          const m = await client.edit(uuid, text)
+          return { content: [{ type: "text" as const, text: `✓ updated [@${m.group}] ${m.id.slice(0, 8)}` }] }
+        }
+
+        case "stats": {
+          const stats = await client.stats()
+          const lines = stats.groups.map((g) => `  @${g.group}: ${g.count}`)
+          return { content: [{ type: "text" as const, text: [`Total: ${stats.total}`, ...lines].join("\n") }] }
+        }
       }
-      return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
-    } catch (e) { return errResult(e) }
-  }
-)
-
-// ── memo_pop ──
-server.tool(
-  "memo_pop",
-  "Pop the latest memo (destructive)",
-  {
-    group: groupSchema.describe("Group filter"),
-  },
-  async ({ group }) => {
-    try {
-      const m = await client.pop(group)
-      return { content: [{ type: "text" as const, text: `${memoText(m)}\n— deleted` }] }
-    } catch (e) { return errResult(e) }
-  }
-)
-
-// ── memo_delete ──
-server.tool(
-  "memo_delete",
-  "Delete a memo by UUID (destructive)",
-  {
-    uuid: z.string().uuid().describe("Memo UUID"),
-  },
-  async ({ uuid }) => {
-    try {
-      await client.delete(uuid)
-      return { content: [{ type: "text" as const, text: `deleted (${uuid.slice(0, 8)})` }] }
-    } catch (e) { return errResult(e) }
-  }
-)
-
-// ── memo_stats ──
-server.tool(
-  "memo_stats",
-  "Get memo count — total and per group",
-  {},
-  async () => {
-    try {
-      const stats = await client.stats()
-      const lines = stats.groups.map((g) => `  @${g.group}: ${g.count}`)
-      const text = [`Total: ${stats.total}`, ...lines].join("\n")
-      return { content: [{ type: "text" as const, text }] }
-    } catch (e) { return errResult(e) }
-  }
-)
-
-// ── memo_edit ──
-server.tool(
-  "memo_edit",
-  "Edit a memo's text",
-  {
-    uuid: z.string().uuid().describe("Memo UUID"),
-    text: textSchema.describe("New memo content (max 2048 bytes)"),
-  },
-  async ({ uuid, text }) => {
-    try {
-      const m = await client.edit(uuid, text)
-      return { content: [{ type: "text" as const, text: `✓ updated [@${m.group}] ${m.id.slice(0, 8)}` }] }
     } catch (e) { return errResult(e) }
   }
 )
