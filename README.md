@@ -1,17 +1,11 @@
 # memopaper-mcp
 
-MCP server for [memopaper](https://github.com/agcraft/memopaper) — gives AI agents direct access to your memo buffer.
+MCP server for [memopaper](https://memopaper.dev) — gives AI agents direct access to your memo buffer.
 
 ## Installation
 
 ```bash
 npm install -g memopaper-mcp
-```
-
-Or run without installing:
-
-```bash
-MEMOPAPER_API_KEY=mp_... npx memopaper-mcp
 ```
 
 ## Configuration
@@ -50,28 +44,36 @@ Add `.mcp.json` to your project root:
 }
 ```
 
-Get your API key from the web dashboard under **Dashboard → API Keys**.
+Get your API key at [memopaper.dev](https://memopaper.dev) under **Dashboard → API Keys**.
 
-## Tools
+> **Note:** Never commit `.mcp.json` containing your API key to version control. Add it to `.gitignore`.
 
-| Tool | Description | Parameters |
-|------|-------------|------------|
-| `memo_add` | Save a memo | `text` (required), `group`, `visibility` |
-| `memo_last` | Get the latest memo | `group`, `visibility` |
-| `memo_list` | List memos | `group`, `visibility`, `limit` |
-| `memo_get` | Get a memo by UUID | `uuid` (required) |
-| `memo_get_nth` | Get the Nth latest memo | `index` (required, 1=newest), `group` |
-| `memo_pop` | Get and delete the latest memo | `group` |
-| `memo_delete` | Delete a memo by UUID | `uuid` (required) |
-| `memo_edit` | Edit a memo's text | `uuid` (required), `text` (required) |
+## Tool
+
+Exposes a single `memo` tool with the following actions:
+
+| Action | Description | Required params |
+|--------|-------------|-----------------|
+| `add` | Save a memo | `text` |
+| `list` | List memos | — |
+| `get` | Get a memo by UUID | `uuid` |
+| `get_nth` | Get the Nth latest memo (1=newest) | `index` |
+| `latest` | Get the latest memo | — |
+| `oldest` | Get the oldest memo | — |
+| `pop` | Get and delete the latest memo | — |
+| `delete` | Delete a memo by UUID | `uuid` |
+| `edit` | Edit a memo's text | `uuid`, `text` |
+| `stats` | Show total count and per-group breakdown | — |
+
+Optional params on most actions: `group`, `visibility`, `limit`.
 
 ## Environment Variables
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `MEMOPAPER_API_KEY` | Yes | API key starting with `mp_` |
+| `MEMOPAPER_API_KEY` | Yes | API key from the dashboard, starting with `mp_` |
 
 ## Related
 
-- [memopaper](https://github.com/agcraft/memopaper) — REST API + web dashboard
-- [memopaper-cli](https://github.com/agcraft/memopaper-cli) — CLI client
+- [memopaper.dev](https://memopaper.dev) — web dashboard
+- [memopaper](https://www.npmjs.com/package/memopaper) — CLI client
