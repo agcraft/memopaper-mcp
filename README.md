@@ -2,12 +2,6 @@
 
 MCP server for [memopaper](https://memopaper.dev) — gives AI agents direct access to your memo buffer.
 
-## Installation
-
-```bash
-npm install -g memopaper-mcp
-```
-
 ## Configuration
 
 ### Claude Desktop
@@ -18,7 +12,8 @@ Add to `claude_desktop_config.json`:
 {
   "mcpServers": {
     "memopaper": {
-      "command": "memopaper-mcp",
+      "command": "npx",
+      "args": ["memopaper-mcp"],
       "env": {
         "MEMOPAPER_API_KEY": "mp_..."
       }
@@ -35,7 +30,8 @@ Add `.mcp.json` to your project root:
 {
   "mcpServers": {
     "memopaper": {
-      "command": "memopaper-mcp",
+      "command": "npx",
+      "args": ["memopaper-mcp"],
       "env": {
         "MEMOPAPER_API_KEY": "mp_..."
       }
