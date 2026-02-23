@@ -65,13 +65,6 @@ Get your API key from the web dashboard under **Dashboard → API Keys**.
 | `memo_delete` | Delete a memo by UUID | `uuid` (required) |
 | `memo_edit` | Edit a memo's text | `uuid` (required), `text` (required) |
 
-## Environment Variables
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `MEMOPAPER_API_KEY` | Yes | API key starting with `mp_` |
-| `MEMOPAPER_API_URL` | No | Custom instance URL (default: `https://memopaper.dev`) |
-
 ## Related
 
 - [memopaper](https://github.com/agcraft/memopaper) — REST API + web dashboard
