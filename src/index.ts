@@ -4,11 +4,11 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod"
 import { MemoApiClient } from "./client.js"
 
-const apiUrl = process.env.MEMOPAPER_API_URL
+const apiUrl = process.env.MEMOPAPER_API_URL ?? "https://memopaper.dev"
 const apiKey = process.env.MEMOPAPER_API_KEY
 
-if (!apiUrl || !apiKey) {
-  process.stderr.write("MEMOPAPER_API_URL or MEMOPAPER_API_KEY is not set\n")
+if (!apiKey) {
+  process.stderr.write("MEMOPAPER_API_KEY is not set\n")
   process.exit(1)
 }
 

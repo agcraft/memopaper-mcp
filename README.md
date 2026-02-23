@@ -11,9 +11,7 @@ npm install -g memopaper-mcp
 Or run without installing:
 
 ```bash
-MEMOPAPER_API_URL=https://your-instance.com \
-MEMOPAPER_API_KEY=mp_... \
-npx memopaper-mcp
+MEMOPAPER_API_KEY=mp_... npx memopaper-mcp
 ```
 
 ## Configuration
@@ -28,7 +26,6 @@ Add to `claude_desktop_config.json`:
     "memopaper": {
       "command": "memopaper-mcp",
       "env": {
-        "MEMOPAPER_API_URL": "https://memopaper.vercel.app",
         "MEMOPAPER_API_KEY": "mp_..."
       }
     }
@@ -46,7 +43,6 @@ Add `.mcp.json` to your project root:
     "memopaper": {
       "command": "memopaper-mcp",
       "env": {
-        "MEMOPAPER_API_URL": "https://memopaper.vercel.app",
         "MEMOPAPER_API_KEY": "mp_..."
       }
     }
@@ -73,8 +69,8 @@ Get your API key from the web dashboard under **Dashboard → API Keys**.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `MEMOPAPER_API_URL` | Yes | Base URL of your memopaper instance |
 | `MEMOPAPER_API_KEY` | Yes | API key starting with `mp_` |
+| `MEMOPAPER_API_URL` | No | Custom instance URL (default: `https://memopaper.dev`) |
 
 ## Related
 
