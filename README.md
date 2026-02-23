@@ -26,10 +26,9 @@ Add to `claude_desktop_config.json`:
 {
   "mcpServers": {
     "memopaper": {
-      "command": "node",
-      "args": ["/path/to/memopaper-mcp/dist/index.js"],
+      "command": "memopaper-mcp",
       "env": {
-        "MEMOPAPER_API_URL": "https://your-instance.com",
+        "MEMOPAPER_API_URL": "https://memopaper.vercel.app",
         "MEMOPAPER_API_KEY": "mp_..."
       }
     }
@@ -45,10 +44,9 @@ Add `.mcp.json` to your project root:
 {
   "mcpServers": {
     "memopaper": {
-      "command": "node",
-      "args": ["./node_modules/.bin/memopaper-mcp"],
+      "command": "memopaper-mcp",
       "env": {
-        "MEMOPAPER_API_URL": "https://your-instance.com",
+        "MEMOPAPER_API_URL": "https://memopaper.vercel.app",
         "MEMOPAPER_API_KEY": "mp_..."
       }
     }
