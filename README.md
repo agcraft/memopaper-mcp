@@ -13,7 +13,7 @@ Add to `claude_desktop_config.json`:
   "mcpServers": {
     "memopaper": {
       "command": "npx",
-      "args": ["memopaper-mcp"],
+      "args": ["memopaper-mcp@latest"],
       "env": {
         "MEMOPAPER_API_KEY": "mp_..."
       }
@@ -31,7 +31,7 @@ Add `.mcp.json` to your project root:
   "mcpServers": {
     "memopaper": {
       "command": "npx",
-      "args": ["memopaper-mcp"],
+      "args": ["memopaper-mcp@latest"],
       "env": {
         "MEMOPAPER_API_KEY": "mp_..."
       }
