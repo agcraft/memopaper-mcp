@@ -1,6 +1,6 @@
 {
   "name": "memopaper-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MCP server for memopaper — cross-device memo buffer",
   "type": "module",
   "bin": {
@@ -12,8 +12,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/agcraft/memopaper.git",
-    "directory": "memopaper-mcp"
+    "url": "git+https://github.com/agcraft/memopaper-mcp.git"
   },
   "homepage": "https://memopaper.dev",
   "keywords": [
