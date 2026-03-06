@@ -1,13 +1,14 @@
 {
   "name": "memopaper-mcp",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "MCP server for memopaper — cross-device memo buffer",
   "type": "module",
   "bin": {
     "memopaper-mcp": "./dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "skills"
   ],
   "license": "MIT",
   "repository": {
