@@ -8,7 +8,7 @@ import { MemoApiClient, timeLeft, formatBytes } from "../src/client.js"
 const client = new MemoApiClient("http://localhost:3000", "mp_testkey")
 
 function memo(id: string, text: string, group = "inbox") {
-  return { id, text, group, size_bytes: text.length, created_at: "2026-12-09T00:00:00Z", expires_at: "2026-12-09T01:00:00Z" }
+  return { id, text, group, from: null, size_bytes: text.length, created_at: "2026-12-09T00:00:00Z", expires_at: "2026-12-09T01:00:00Z" }
 }
 
 function mockResponse(body: unknown, status = 200) {
@@ -23,9 +23,10 @@ describe("MemoApiClient", () => {
   beforeEach(() => vi.clearAllMocks())
 
   it("create — POST /api/memos with Bearer header, no visibility", async () => {
-    mockResponse(memo("11111111-1111-1111-1111-111111111111", "hi"))
+    const sent = { status: "delivered", id: "11111111-1111-1111-1111-111111111111", delivered: 1, size_bytes: 2, expires_at: "2026-12-09T01:00:00Z" }
+    mockResponse(sent, 201)
     const m = await client.create({ text: "hi" })
-    expect(m.text).toBe("hi")
+    expect(m).toEqual(sent)
     const [url, init] = mockFetch.mock.calls[0]!
     expect(url).toBe("http://localhost:3000/api/memos")
     expect(init.method).toBe("POST")
@@ -54,6 +55,22 @@ describe("MemoApiClient", () => {
       expect.objectContaining({ method: "DELETE" })
     )
     expect(m.text).toBe("popped")
+  })
+
+  it("create — passes a user target and understands request_sent", async () => {
+    mockResponse({ status: "request_sent" }, 202)
+    expect(await client.create({ text: "hi", to: "@alice" })).toEqual({ status: "request_sent" })
+    expect(JSON.parse(mockFetch.mock.calls[0]![1].body)).toEqual({ text: "hi", to: "@alice" })
+  })
+
+  it("create — rejects an unknown status", async () => {
+    mockResponse({ status: "weird" })
+    await expect(client.create({ text: "hi" })).rejects.toThrow("Unexpected response format")
+  })
+
+  it("keeps the sender on memos from other people", async () => {
+    mockResponse({ ...memo("22222222-2222-2222-2222-222222222222", "x", "deploy"), from: "@bob" })
+    expect((await client.get("22222222-2222-2222-2222-222222222222")).from).toBe("@bob")
   })
 
   it("surfaces server errors such as plan restrictions", async () => {

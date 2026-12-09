@@ -1,22 +1,33 @@
 export interface Memo {
   id: string
   text: string
+  /** "inbox" or the name of a shared group */
   group: string
+  /** null = you; otherwise who sent it ("@alias", an email, or "member") */
+  from: string | null
   size_bytes: number
   created_at: string
   expires_at: string
 }
 
+export type SendResult =
+  | { status: "delivered"; id: string; delivered: number; size_bytes: number; expires_at: string }
+  | { status: "request_sent" }
+  | { status: "no_recipients" }
+
 export interface Usage {
   total: number
   plan: string
+  alias: string | null
+  can_send_others: boolean
+  received: number
+  max_inbound: number
   memos: number
   max_memos: number
   bytes: number
   max_total_bytes: number
   max_memo_bytes: number
   ttl_seconds: number
-  groups_enabled: boolean
   groups: { group: string; count: number }[]
 }
 
@@ -29,6 +40,7 @@ function assertMemo(value: unknown): Memo {
     typeof v.id !== "string" || !UUID_REGEX.test(v.id) ||
     typeof v.text !== "string" ||
     typeof v.group !== "string" ||
+    (v.from !== null && typeof v.from !== "string") ||
     typeof v.expires_at !== "string"
   ) {
     throw new Error("Unexpected response format from API")
@@ -73,12 +85,16 @@ export class MemoApiClient {
     return body as T
   }
 
-  async create(data: { text: string; group?: string }): Promise<Memo> {
-    const res = await this.request<unknown>("/memos", {
+  /** No target = to yourself. `to` = "@alias" or email, `group` = a shared group. */
+  async create(data: { text: string; to?: string; group?: string }): Promise<SendResult> {
+    const res = await this.request<SendResult>("/memos", {
       method: "POST",
       body: JSON.stringify(data),
     })
-    return assertMemo(res)
+    if (!res || !["delivered", "request_sent", "no_recipients"].includes(res.status)) {
+      throw new Error("Unexpected response format from API")
+    }
+    return res
   }
 
   async list(params: { group?: string; limit?: number; offset?: number; order?: "asc" | "desc" } = {}): Promise<{ data: Memo[]; total: number }> {

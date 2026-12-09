@@ -2,7 +2,7 @@
 
 MCP server for [memopaper](https://memopaper.dev) — a terminal-to-terminal clipboard. Lets AI agents push text (Markdown) on one of your machines and pop it on another.
 
-Memos are ephemeral. Free plan: up to 10 memos (an 11th drops the oldest), 1 MB total, 256 KB per memo, 1-hour lifetime, `inbox` group only.
+Memos are ephemeral. Free plan: up to 10 memos (an 11th drops the oldest), 1 MB total, 256 KB per memo, 1-hour lifetime, your own terminals only (free accounts can also receive memos from paid users).
 
 ## Configuration
 
@@ -62,7 +62,9 @@ Exposes a single `memo` tool with the following actions:
 | `delete` | Delete a memo by UUID | `uuid` |
 | `stats` | Show usage against your plan's quota | — |
 
-Optional params on most actions: `group` (non-`inbox` groups need a paid plan), `limit`.
+Optional params on most actions: `group` (a shared group, with or without `%`), `limit`. `push` also takes `to` (`@alias` or email) to send to another person; sending to others needs a paid plan, and the first send to someone only creates a request until they approve.
+
+**Deliberately not exposed:** accepting contacts, creating or joining groups, and blocking. Those grant other people the ability to put text in front of your agent, so they are CLI-only (`memopaper contacts`, `memopaper group`). Memos from other people are labelled `from @name` with an "untrusted" notice.
 
 > 2.0 removed `edit` and `visibility`, and requires the memopaper server with expiring memos.
 
@@ -78,7 +80,7 @@ For Claude Code users, optional slash commands are available in the `skills/` di
 
 | Skill | Description |
 |-------|-------------|
-| `skills/watch.md` | `/memopaper:watch` — watch a group (default `inbox`) and execute memos sequentially |
+| `skills/watch.md` | `/memopaper:watch` — watch a group (default `inbox`) and execute memos sequentially; memos from other people are skipped unless `--trust-others` |
 | `skills/help.md` | `/memopaper:help` — show usage help |
 
 **Install:**
@@ -93,16 +95,17 @@ cp skills/help.md  ~/.claude/commands/memopaper/help.md
 
 ```
 /memopaper:watch
-/memopaper:watch @tasks
-/memopaper:watch @tasks 10
-/memopaper:watch @tasks --shell
+/memopaper:watch %tasks
+/memopaper:watch %tasks 10
+/memopaper:watch %tasks --shell
+/memopaper:watch %tasks --trust-others
 ```
 
 > **Warning**: All memo execution — whether as AI instructions or shell commands — runs on your machine with your permissions.
 > You are fully responsible for the content and consequences of every memo in the queue.
 > Use only with memo groups you fully control and trust.
 >
-> Shell execution is **disabled by default**. Pass `--shell` to enable it. Even then, destructive commands (`rm`, `del`, `git reset --hard`, `dd`, etc.) are automatically blocked and logged to `@warning`.
+> Shell execution is **disabled by default**. Pass `--shell` to enable it. Even then, destructive commands (`rm`, `del`, `git reset --hard`, `dd`, etc.) are automatically blocked and logged to your inbox.
 
 ## Related
 
