@@ -3,13 +3,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod"
 import { MemoApiClient, formatBytes } from "./client.js"
+import { resolveCredentials } from "./config.js"
 import { describeSend, groupTag, memoHeader, memoText } from "./format.js"
 
-const apiUrl = process.env.MEMOPAPER_API_URL ?? "https://memopaper.dev"
-const apiKey = process.env.MEMOPAPER_API_KEY
+const { apiKey, apiUrl } = resolveCredentials()
 
 if (!apiKey) {
-  process.stderr.write("MEMOPAPER_API_KEY is not set\n")
+  process.stderr.write("No API key: run 'memopaper login' (the CLI), or set MEMOPAPER_API_KEY\n")
   process.exit(1)
 }
 
@@ -17,7 +17,7 @@ const client = new MemoApiClient(apiUrl, apiKey)
 
 const server = new McpServer({
   name: "memopaper",
-  version: "2.1.0",
+  version: "2.2.0",
 })
 
 // "%deploy" and "deploy" both mean the group "deploy".

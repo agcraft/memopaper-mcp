@@ -42,7 +42,7 @@ Add `.mcp.json` to your project root:
 }
 ```
 
-Get your API key at [memopaper.dev](https://memopaper.dev) under **Dashboard → API Keys**.
+**Credentials.** If you have run `memopaper login` (or `memopaper init`) on this machine, the MCP server reads that key from `~/.memopaper/config.json` and you can leave `env` out. `MEMOPAPER_API_KEY` always wins when set, which is what you want for CI or a machine with no CLI. You can also create a key at [memopaper.dev](https://memopaper.dev) under **Dashboard → API Keys**.
 
 > **Note:** Never commit `.mcp.json` containing your API key to version control. Add it to `.gitignore`.
 
