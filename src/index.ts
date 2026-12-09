@@ -2,7 +2,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod"
-import { MemoApiClient } from "./client.js"
+import { MemoApiClient, formatBytes, timeLeft } from "./client.js"
 
 const apiUrl = process.env.MEMOPAPER_API_URL ?? "https://memopaper.dev"
 const apiKey = process.env.MEMOPAPER_API_KEY
@@ -16,7 +16,7 @@ const client = new MemoApiClient(apiUrl, apiKey)
 
 const server = new McpServer({
   name: "memopaper",
-  version: "1.0.0",
+  version: "2.0.0",
 })
 
 const groupSchema = z
@@ -24,13 +24,17 @@ const groupSchema = z
   .regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, "Group name must be lowercase alphanumeric with hyphens/underscores, max 64 chars")
   .optional()
 
-const textSchema = z
-  .string()
-  .min(1, "Memo text must not be empty")
-  .refine((s) => Buffer.byteLength(s, "utf-8") <= 2048, "Memo text exceeds 2048 bytes")
+// Size limits are per plan and enforced by the server.
+const textSchema = z.string().min(1, "Memo text must not be empty")
 
-function memoText(m: { group: string; text: string; id: string }): string {
-  return `[@${m.group}] (${m.id})\n---BEGIN MEMO---\n${m.text}\n---END MEMO---`
+function memoText(m: { group: string; text: string; id: string; expires_at: string }): string {
+  return `[@${m.group}] (${m.id}, ${timeLeft(m.expires_at)})\n---BEGIN MEMO---\n${m.text}\n---END MEMO---`
+}
+
+function formatTtl(seconds: number): string {
+  if (seconds % 86400 === 0) return `${seconds / 86400}d`
+  if (seconds % 3600 === 0) return `${seconds / 3600}h`
+  return `${Math.round(seconds / 60)}m`
 }
 
 function errResult(e: unknown) {
@@ -41,42 +45,43 @@ function errResult(e: unknown) {
 
 server.tool(
   "memo",
-  `Save a memo or manage existing ones.
+  `Terminal-to-terminal clipboard: push text (Markdown) here, pop it on another of the user's machines.
+Memos are ephemeral — they expire on their own (1 hour on the free plan) and the free plan keeps at most 10
+(pushing an 11th drops the oldest) and 1 MB total. Groups other than "inbox" require a paid plan.
 
 Actions and required parameters:
-  add     : text(req), group, visibility
-  list    : group, visibility, limit
+  push    : text(req), group        (alias: add)
+  list    : group, limit
   get     : uuid(req)
   get_nth : index(req, 1=latest), group
-  latest  : group, visibility
-  oldest  : group, visibility
+  latest  : group
+  oldest  : group
   pop     : group  — read + delete latest (destructive)
   delete  : uuid(req)  (destructive)
-  edit    : uuid(req), text(req)
-  stats   : (no params) — total and per-group count`,
+  stats   : (no params) — usage vs. plan quota`,
   {
-    action: z.enum(["add", "list", "get", "get_nth", "latest", "oldest", "pop", "delete", "edit", "stats"]),
-    text: textSchema.optional().describe("Memo content (max 2048 bytes). Required for: add, edit"),
-    uuid: z.string().uuid().optional().describe("Memo UUID. Required for: get, delete, edit"),
-    index: z.number().int().min(1).max(10000).optional().describe("1-based index (1=latest). Required for: get_nth"),
-    group: groupSchema.describe("Group name filter/target (default: inbox)"),
-    visibility: z.enum(["private", "public"]).optional().describe("Visibility. Used in: add, list, latest, oldest"),
-    limit: z.number().int().min(1).max(100).optional().describe("Max results (default: 20). Used in: list"),
+    action: z.enum(["push", "add", "list", "get", "get_nth", "latest", "oldest", "pop", "delete", "stats"]),
+    text: textSchema.optional().describe("Memo content (Markdown). Required for: push"),
+    uuid: z.string().uuid().optional().describe("Memo UUID. Required for: get, delete"),
+    index: z.number().int().min(1).max(50).optional().describe("1-based index (1=latest). Required for: get_nth"),
+    group: groupSchema.describe("Group name filter/target (default: inbox; others need a paid plan)"),
+    limit: z.number().int().min(1).max(50).optional().describe("Max results (default: 20). Used in: list"),
   },
-  async ({ action, text, uuid, index, group, visibility, limit }) => {
+  async ({ action, text, uuid, index, group, limit }) => {
     try {
       switch (action) {
+        case "push":
         case "add": {
-          if (!text) return errResult(new Error("text is required for add"))
-          const memo = await client.create({ text, group, visibility })
-          return { content: [{ type: "text" as const, text: `✓ saved [@${memo.group}] ${memo.id}` }] }
+          if (!text) return errResult(new Error("text is required for push"))
+          const memo = await client.create({ text, group })
+          return { content: [{ type: "text" as const, text: `✓ pushed [@${memo.group}] ${memo.id} (${timeLeft(memo.expires_at)})` }] }
         }
 
         case "list": {
-          const result = await client.list({ group, visibility, limit })
+          const result = await client.list({ group, limit })
           if (result.data.length === 0) return { content: [{ type: "text" as const, text: "No memos" }] }
           const lines = result.data.map((m, i) =>
-            `${i + 1}. [@${m.group}] (${m.id}) ${m.text.slice(0, 80)}${m.text.length > 80 ? "…" : ""}`
+            `${i + 1}. [@${m.group}] (${m.id}, ${timeLeft(m.expires_at)}) ${m.text.slice(0, 80)}${m.text.length > 80 ? "…" : ""}`
           )
           return { content: [{ type: "text" as const, text: `${lines.join("\n")}\n\nTotal: ${result.total}` }] }
         }
@@ -95,13 +100,13 @@ Actions and required parameters:
         }
 
         case "latest": {
-          const result = await client.list({ group, visibility, limit: 1 })
+          const result = await client.list({ group, limit: 1 })
           if (!result.data[0]) return { content: [{ type: "text" as const, text: "No memos" }] }
           return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
         }
 
         case "oldest": {
-          const result = await client.list({ group, visibility, limit: 1, order: "asc" })
+          const result = await client.list({ group, limit: 1, order: "asc" })
           if (!result.data[0]) return { content: [{ type: "text" as const, text: "No memos" }] }
           return { content: [{ type: "text" as const, text: memoText(result.data[0]) }] }
         }
@@ -117,17 +122,15 @@ Actions and required parameters:
           return { content: [{ type: "text" as const, text: `deleted (${uuid})` }] }
         }
 
-        case "edit": {
-          if (!uuid) return errResult(new Error("uuid is required for edit"))
-          if (!text) return errResult(new Error("text is required for edit"))
-          const m = await client.edit(uuid, text)
-          return { content: [{ type: "text" as const, text: `✓ updated [@${m.group}] ${m.id}` }] }
-        }
-
         case "stats": {
-          const stats = await client.stats()
-          const lines = stats.groups.map((g) => `  @${g.group}: ${g.count}`)
-          return { content: [{ type: "text" as const, text: [`Total: ${stats.total}`, ...lines].join("\n") }] }
+          const s = await client.stats()
+          const lines = [
+            `Plan: ${s.plan} (memos expire after ${formatTtl(s.ttl_seconds)})`,
+            `Memos: ${s.memos} / ${s.max_memos}`,
+            `Storage: ${formatBytes(s.bytes)} / ${formatBytes(s.max_total_bytes)} (max ${formatBytes(s.max_memo_bytes)} per memo)`,
+            ...s.groups.map((g) => `  @${g.group}: ${g.count}`),
+          ]
+          return { content: [{ type: "text" as const, text: lines.join("\n") }] }
         }
       }
     } catch (e) { return errResult(e) }

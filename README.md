@@ -1,6 +1,8 @@
 # memopaper-mcp
 
-MCP server for [memopaper](https://memopaper.dev) — gives AI agents direct access to your memo buffer.
+MCP server for [memopaper](https://memopaper.dev) — a terminal-to-terminal clipboard. Lets AI agents push text (Markdown) on one of your machines and pop it on another.
+
+Memos are ephemeral. Free plan: up to 10 memos (an 11th drops the oldest), 1 MB total, 256 KB per memo, 1-hour lifetime, `inbox` group only.
 
 ## Configuration
 
@@ -50,18 +52,19 @@ Exposes a single `memo` tool with the following actions:
 
 | Action | Description | Required params |
 |--------|-------------|-----------------|
-| `add` | Save a memo | `text` |
-| `list` | List memos | — |
+| `push` (alias `add`) | Push a memo | `text` |
+| `list` | List live memos with time left | — |
 | `get` | Get a memo by UUID | `uuid` |
 | `get_nth` | Get the Nth latest memo (1=newest) | `index` |
 | `latest` | Get the latest memo | — |
 | `oldest` | Get the oldest memo | — |
 | `pop` | Get and delete the latest memo | — |
 | `delete` | Delete a memo by UUID | `uuid` |
-| `edit` | Edit a memo's text | `uuid`, `text` |
-| `stats` | Show total count and per-group breakdown | — |
+| `stats` | Show usage against your plan's quota | — |
 
-Optional params on most actions: `group`, `visibility`, `limit`.
+Optional params on most actions: `group` (non-`inbox` groups need a paid plan), `limit`.
+
+> 2.0 removed `edit` and `visibility`, and requires the memopaper server with expiring memos.
 
 ## Environment Variables
 
@@ -75,7 +78,7 @@ For Claude Code users, optional slash commands are available in the `skills/` di
 
 | Skill | Description |
 |-------|-------------|
-| `skills/watch.md` | `/memopaper:watch` — watch a group and execute memos sequentially |
+| `skills/watch.md` | `/memopaper:watch` — watch a group (default `inbox`) and execute memos sequentially |
 | `skills/help.md` | `/memopaper:help` — show usage help |
 
 **Install:**
@@ -89,6 +92,7 @@ cp skills/help.md  ~/.claude/commands/memopaper/help.md
 **Usage:**
 
 ```
+/memopaper:watch
 /memopaper:watch @tasks
 /memopaper:watch @tasks 10
 /memopaper:watch @tasks --shell

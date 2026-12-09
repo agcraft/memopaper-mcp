@@ -2,20 +2,34 @@ export interface Memo {
   id: string
   text: string
   group: string
-  visibility: "private" | "public"
+  size_bytes: number
   created_at: string
-  updated_at: string | null
+  expires_at: string
+}
+
+export interface Usage {
+  total: number
+  plan: string
+  memos: number
+  max_memos: number
+  bytes: number
+  max_total_bytes: number
+  max_memo_bytes: number
+  ttl_seconds: number
+  groups_enabled: boolean
+  groups: { group: string; count: number }[]
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function assertMemo(value: unknown): Memo {
+  const v = value as Record<string, unknown> | null
   if (
-    typeof value !== "object" || value === null ||
-    typeof (value as Record<string, unknown>).id !== "string" ||
-    !UUID_REGEX.test((value as Record<string, unknown>).id as string) ||
-    typeof (value as Record<string, unknown>).text !== "string" ||
-    typeof (value as Record<string, unknown>).group !== "string"
+    typeof v !== "object" || v === null ||
+    typeof v.id !== "string" || !UUID_REGEX.test(v.id) ||
+    typeof v.text !== "string" ||
+    typeof v.group !== "string" ||
+    typeof v.expires_at !== "string"
   ) {
     throw new Error("Unexpected response format from API")
   }
@@ -59,7 +73,7 @@ export class MemoApiClient {
     return body as T
   }
 
-  async create(data: { text: string; group?: string; visibility?: string }): Promise<Memo> {
+  async create(data: { text: string; group?: string }): Promise<Memo> {
     const res = await this.request<unknown>("/memos", {
       method: "POST",
       body: JSON.stringify(data),
@@ -67,19 +81,13 @@ export class MemoApiClient {
     return assertMemo(res)
   }
 
-  async list(params: { group?: string; visibility?: string; limit?: number; offset?: number; order?: "asc" | "desc" } = {}): Promise<{ data: Memo[]; total: number }> {
+  async list(params: { group?: string; limit?: number; offset?: number; order?: "asc" | "desc" } = {}): Promise<{ data: Memo[]; total: number }> {
     const qs = new URLSearchParams()
     if (params.group) qs.set("group", params.group)
-    if (params.visibility) qs.set("visibility", params.visibility)
     if (params.limit !== undefined) qs.set("limit", String(params.limit))
     if (params.offset !== undefined) qs.set("offset", String(params.offset))
     if (params.order) qs.set("order", params.order)
     return this.request(`/memos?${qs}`)
-  }
-
-  async first(group?: string): Promise<Memo | null> {
-    const result = await this.list({ group, limit: 1, order: "asc" })
-    return result.data[0] ?? null
   }
 
   async get(uuid: string): Promise<Memo> {
@@ -97,15 +105,23 @@ export class MemoApiClient {
     await this.request(`/memos/${encodeURIComponent(uuid)}`, { method: "DELETE" })
   }
 
-  async edit(uuid: string, text: string): Promise<Memo> {
-    const res = await this.request<unknown>(`/memos/${encodeURIComponent(uuid)}`, {
-      method: "PUT",
-      body: JSON.stringify({ text }),
-    })
-    return assertMemo(res)
-  }
-
-  async stats(): Promise<{ total: number; groups: { group: string; count: number }[] }> {
+  async stats(): Promise<Usage> {
     return this.request("/memos/stats")
   }
+}
+
+/** "59m left", "2h left", "6d left", "expiring" */
+export function timeLeft(expiresAt: string, now = Date.now()): string {
+  const mins = Math.floor((new Date(expiresAt).getTime() - now) / 60000)
+  if (mins < 1) return "expiring"
+  if (mins < 60) return `${mins}m left`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h left`
+  return `${Math.floor(hours / 24)}d left`
+}
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / 1024 / 1024).toFixed(2)} MB`
 }

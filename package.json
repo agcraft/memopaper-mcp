@@ -1,7 +1,7 @@
 {
   "name": "memopaper-mcp",
-  "version": "1.0.3",
-  "description": "MCP server for memopaper — cross-device memo buffer",
+  "version": "2.0.0",
+  "description": "MCP server for memopaper — terminal-to-terminal clipboard",
   "type": "module",
   "bin": {
     "memopaper-mcp": "./dist/index.js"
@@ -19,6 +19,7 @@
   "keywords": [
     "mcp",
     "memo",
+    "clipboard",
     "ai",
     "claude",
     "cross-device",

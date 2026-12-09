@@ -6,11 +6,12 @@ Watch a memo group and execute each memo sequentially until stopped.
 ## Arguments
 
 Parse from `$ARGUMENTS`:
-- First token starting with `@` → group name (strip the `@` for API calls)
-- Second token (numeric) → interval in seconds (default: 5)
+- Token starting with `@` → group name (strip the `@` for API calls). Optional; default `inbox`.
+  Groups other than `inbox` require a paid plan — if the API answers `Groups require a paid plan`, print that and stop.
+- Numeric token → interval in seconds (default: 5)
 - `--shell` flag anywhere in arguments → enable shell execution (see Safety below)
-- If no `@group` argument provided → print error and stop:
-  `Error: group is required. Usage: /memopaper:watch @groupname [interval] [--shell]`
+
+Memos are ephemeral: a memo that expires (1 hour on the free plan) before it is popped is simply gone. That is expected, not an error.
 
 ## Safety
 
@@ -43,15 +44,14 @@ Call: `memo` tool with `action: list`, `group: <group>`, `limit: 1`
    - **With `--shell`**:
      - If content appears to be a shell command (starts with `$`, `!`, or looks like CLI syntax):
        - **Safety check**: Evaluate whether the command is destructive or irreversible. Examples of destructive commands: `rm`, `del`, `rmdir`, `git reset --hard`, `git clean`, `dd`, `format`, `mkfs`, `truncate`, `shred`, overwriting files with `>`, dropping databases, killing processes, modifying system files.
-       - If destructive or ambiguous: **refuse to execute**. Print: `[memopaper:watch] Blocked: "<command>" looks destructive. Skipping.` then log to `@warning` group and continue loop.
+       - If destructive or ambiguous: **refuse to execute**. Print: `[memopaper:watch] Blocked: "<command>" looks destructive. Skipping.` then log it (see "Logging" below) and continue loop.
        - If safe: run via Bash tool.
      - Otherwise: interpret as an AI instruction and perform it fully before continuing.
 5. On success → continue loop from step 1
 6. **On failure:**
    - Report the error clearly to the user
    - Ask: "Continue watching or stop?"
-   - Attempt: `memo` tool with `action: add`, `group: warning`, `text: "[watch error] <error summary> — from @<group> watch"`
-     (If this fails for any reason, silently ignore)
+   - Log it (see "Logging" below): `text: "[watch error] <error summary> — from @<group> watch"`
    - If user says continue → restart loop from step 1
    - If user says stop → exit loop
 
@@ -60,6 +60,12 @@ Call: `memo` tool with `action: list`, `group: <group>`, `limit: 1`
 - Print: `[memopaper:watch] Queue empty. Waiting <interval>s...`
 - Run: `sleep <interval>` via Bash tool
 - Continue loop from step 1
+
+## Logging
+
+To log a warning, call `memo` with `action: push`, `group: warning` and the text.
+- **Never** log into the group being watched (it would be popped and executed). If the watched group is `warning`, skip logging.
+- If the push fails for any reason (e.g. free plan without groups), silently ignore it.
 
 ## Stop Conditions
 
