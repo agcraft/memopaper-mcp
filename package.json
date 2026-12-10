@@ -4,7 +4,7 @@
   "description": "MCP server for memopaper — terminal-to-terminal clipboard",
   "type": "module",
   "bin": {
-    "memopaper-mcp": "./dist/index.js"
+    "memopaper-mcp": "dist/index.js"
   },
   "files": [
     "dist",
